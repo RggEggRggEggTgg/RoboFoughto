@@ -196,7 +196,7 @@ initialBots();
 function addFeed(text){$('battleFeed').textContent='// '+text}
 function nearestEnemy(b){let best=null,dist=1e9;for(const o of bots){if(o===b||!o.alive)continue;if($('modeSelect').value==='teams'&&o.team===b.team)continue;const d=Math.hypot(o.x-b.x,o.z-b.z);if(d<dist){dist=d;best=o}}return best}
 function getAbility(id){return abilities.find(a=>a.id===id)||DEFAULT_ABILITIES[0]}
-function dealDamage(target,amount){const reduction=target.shield>0?.65:0;target.hp=Math.max(0,target.hp-amount*(1-reduction));}
+function dealDamage(target,amount){const reduction=target.shield>0 ? 0.65 : 0;target.hp=Math.max(0,target.hp-amount*(1-reduction));}
 function useAbility(b,target,a){
  if(!b.alive||b.cooldowns[a.id]>0)return false;b.cooldowns[a.id]=a.cooldown;b.attackAnim=.45;
  const c=hex(a.color||b.color),pos=new THREE.Vector3(b.x,.6,b.z);
