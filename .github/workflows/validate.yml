@@ -1,0 +1,43 @@
+name: Validate Robo-Foughto
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check game module syntax
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("index.html").read_text(encoding="utf-8")
+          match = re.search(r'<script type="module">([\s\S]*?)</script>', html)
+          if not match:
+              raise SystemExit("Could not find the game module script")
+          Path("/tmp/robo-foughto-check.mjs").write_text(match.group(1), encoding="utf-8")
+          print("Extracted game module for JavaScript syntax check.")
+          PY
+          node --check /tmp/robo-foughto-check.mjs
+      - name: Check essential UI elements
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          html = Path("index.html").read_text(encoding="utf-8")
+          required = ["aiGenerateAbility", "aiEndpoint", "aiModel", "aiKey", "saveAISettings", "function cleanAIAbility", "function useAbility"]
+          missing = [item for item in required if item not in html]
+          if missing:
+              raise SystemExit("Missing expected game features: " + ", ".join(missing))
+          print("Essential AI ability workshop features found.")
+          PY
