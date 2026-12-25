@@ -71,8 +71,22 @@
       <textarea id="abilityPrompt" class="area" placeholder="Example: Create a gravity vortex that pulls nearby rivals inward, then releases a bright pulse that pushes them away."></textarea>
       <div class="twocol"><div><label class="fieldlabel" for="abilityName">ABILITY NAME</label><input id="abilityName" class="field" maxlength="24" placeholder="Void Singularity"></div><div><label class="fieldlabel" for="abilityColor">ENERGY COLOR</label><select id="abilityColor" class="field"><option value="#62eaff">CYAN</option><option value="#b77aff">VIOLET</option><option value="#ff9c59">AMBER</option><option value="#ff5f91">PINK</option><option value="#78f0ad">MINT</option></select></div></div>
       <div class="twocol"><div><label class="fieldlabel" for="powerRange">RANGE <span id="rangeVal">5</span></label><input id="powerRange" type="range" min="2" max="10" value="5" style="width:100%;accent-color:#51dff3"></div><div><label class="fieldlabel" for="powerCooldown">COOLDOWN <span id="coolVal">8s</span></label><input id="powerCooldown" type="range" min="3" max="18" value="8" style="width:100%;accent-color:#51dff3"></div></div>
-      <button id="generateAbility" class="action" style="width:100%;margin-top:13px">✦ COMPOSE ABILITY</button>
-      <p class="muted">Offline composer: interprets your description and maps it to safe, built-in game mechanics. It does not send text to a server or require an API key. Full generative-model integration can be added later.</p>
+      <div class="twocol" style="margin-top:12px">
+        <button id="generateAbility" class="smallbtn" style="width:100%">⚙ OFFLINE COMPOSE</button>
+        <button id="aiGenerateAbility" class="action" style="width:100%">✦ AI GENERATE</button>
+      </div>
+      <details style="margin-top:10px;border:1px solid #2b4561;border-radius:9px;padding:9px;background:#0b1727">
+        <summary style="font-size:9px;font-weight:900;color:#a8c9df;cursor:pointer;letter-spacing:.8px">AI CONNECTION SETTINGS</summary>
+        <label class="fieldlabel" for="aiEndpoint">OPENAI-COMPATIBLE API URL</label>
+        <input id="aiEndpoint" class="field" placeholder="https://api.example.com/v1/chat/completions">
+        <label class="fieldlabel" for="aiModel">MODEL NAME</label>
+        <input id="aiModel" class="field" placeholder="Enter the model ID from your provider">
+        <label class="fieldlabel" for="aiKey">API KEY (KEPT IN THIS TAB SESSION)</label>
+        <input id="aiKey" class="field" type="password" autocomplete="off" placeholder="Paste your provider key">
+        <button id="saveAISettings" class="smallbtn" style="width:100%;margin-top:9px">SAVE CONNECTION SETTINGS</button>
+        <p class="muted">Use an OpenAI-compatible chat-completions endpoint. A provider may require an account, key, internet access or paid usage. Your key is held in this tab session only; it is not committed to GitHub. Browser CORS restrictions may prevent some providers from connecting.</p>
+      </details>
+      <p class="muted">AI mode asks your selected model to design a move-set from your description. Offline Compose works without internet using the built-in mechanic interpreter.</p>
     </div>
     <div class="glass">
       <h3>ABILITY PREVIEW</h3>
@@ -189,6 +203,9 @@ function useAbility(b,target,a){
  else if(a.type==='shield'){b.shield=4.2;ringEffect(new THREE.Vector3(b.x,.35,b.z),c,2);burst(pos,c,10,1.4);sfx('shield');}
  else if(a.type==='repair'){b.hp=Math.min(b.maxHp,b.hp+(a.power||20));ringEffect(pos,c,2.6);burst(pos,c,14,1.6);sfx('repair');}
  else if(a.type==='gravity'){for(const o of bots){if(o===b||!o.alive)continue;if($('modeSelect').value==='teams'&&o.team===b.team)continue;const dx=b.x-o.x,dz=b.z-o.z,d=Math.hypot(dx,dz);if(d<a.range){o.vx+=dx/(d||1)*4;o.vz+=dz/(d||1)*4;o.hp-=a.power||9;o.knock=.2}}ringEffect(pos,c,a.range);burst(pos,c,24,3);sfx('pulse');}
+ else if(a.type==='beam'){const tx=target?target.x-b.x:0,tz=target?target.z-b.z:1,len=Math.hypot(tx,tz)||1;for(const o of bots){if(o===b||!o.alive)continue;if($('modeSelect').value==='teams'&&o.team===b.team)continue;const ox=o.x-b.x,oz=o.z-b.z,d=Math.hypot(ox,oz),dot=(ox*tx+oz*tz)/(d*len||1);if(d<a.range&&dot>.82){o.hp-=a.power||22;o.vx+=tx/len*(a.knock||2);o.vz+=tz/len*(a.knock||2)}}const beam=new THREE.Mesh(new THREE.CylinderGeometry(.055,.13,a.range,8),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.85}));beam.position.set(b.x,.85,b.z);beam.rotation.x=Math.PI/2;beam.rotation.z=-Math.atan2(tx,tz);beam.position.x+=tx/len*a.range*.48;beam.position.z+=tz/len*a.range*.48;scene.add(beam);particles.push({mesh:beam,vel:new THREE.Vector3(0,0,0),life:.18,max:.18});burst(pos,c,12,2.2);sfx('pulse');}
+ else if(a.type==='meteor'){const cx=target?target.x:b.x,cz=target?target.z:b.z;for(const o of bots){if(o===b||!o.alive)continue;if($('modeSelect').value==='teams'&&o.team===b.team)continue;const dx=o.x-cx,dz=o.z-cz,d=Math.hypot(dx,dz);if(d<Math.max(1.6,a.range*.48)){o.hp-=a.power||28;const l=d||1;o.vx+=dx/l*(a.knock||5);o.vz+=dz/l*(a.knock||5)}}const impact=new THREE.Vector3(cx,.5,cz);burst(impact,c,32,4.2);ringEffect(impact,c,a.range*.48);sfx('pulse');}
+ else if(a.type==='siphon'){if(target&&Math.hypot(target.x-b.x,target.z-b.z)<a.range){target.hp-=a.power||18;b.hp=Math.min(b.maxHp,b.hp+(a.heal||14));const start=new THREE.Vector3(target.x,.8,target.z),end=new THREE.Vector3(b.x,.8,b.z);burst(start,c,10,1.8);burst(end,c,8,1.4)}ringEffect(pos,c,a.range*.6);sfx('repair');}
  else {for(const o of bots){if(o===b||!o.alive)continue;if($('modeSelect').value==='teams'&&o.team===b.team)continue;const d=Math.hypot(o.x-b.x,o.z-b.z);if(d<a.range){const dx=o.x-b.x,dz=o.z-b.z,l=Math.hypot(dx,dz)||1;o.vx+=dx/l*(a.knock||4.4);o.vz+=dz/l*(a.knock||4.4);o.hp-=a.power||14;o.knock=.35}}ringEffect(pos,c,a.range);burst(pos,c,25,3.5);sfx('pulse')}
  addFeed(b.name+' activated '+a.name+'!');return true;
 }
@@ -205,7 +222,7 @@ function think(b,dt){
  b.vx*=Math.pow(.12,dt);b.vz*=Math.pow(.12,dt);
  if(b.shield>0)b.shield=Math.max(0,b.shield-dt);
  for(const id of b.abilityIds){const a=getAbility(id);b.cooldowns[id]=Math.max(0,(b.cooldowns[id]||0)-dt)}
- if(b.decision<.23&&d<5.8){const a=b.abilityIds.map(getAbility).find(x=>x.type==='pulse'||x.type==='gravity');if(a&&b.cooldowns[a.id]<=0)useAbility(b,target,a)}
+ if(b.decision<.30&&d<7.5){const a=b.abilityIds.map(getAbility).find(x=>['pulse','gravity','beam','meteor','siphon'].includes(x.type));if(a&&b.cooldowns[a.id]<=0)useAbility(b,target,a)}
  if(b.decision>.72&&d<7){const a=b.abilityIds.map(getAbility).find(x=>x.type==='dash');if(a&&b.cooldowns[a.id]<=0)useAbility(b,target,a)}
  if(b.hp<48){const a=b.abilityIds.map(getAbility).find(x=>x.type==='repair');if(a&&b.cooldowns[a.id]<=0)useAbility(b,target,a)}
  if(b.hp<70&&b.shield<=0){const a=b.abilityIds.map(getAbility).find(x=>x.type==='shield');if(a&&b.cooldowns[a.id]<=0&&d<6)useAbility(b,target,a)}
@@ -257,7 +274,47 @@ function composeAbility(){
  currentAbility=ability;$('previewSigil').textContent=icon;$('previewSigil').style.color=color;$('previewSigil').style.textShadow='0 0 25px '+color;$('previewName').textContent=name;$('previewDesc').textContent=desc;$('previewTags').innerHTML=tags.map(t=>'<span class="tag">'+t+'</span>').join('');$('saveAbility').disabled=false;$('testAbility').disabled=false;toast('Ability composed. Review it, then save to your library.');sfx('repair');return ability;
 }
 function suggestName(p){if(/black hole|gravity|vortex/.test(p))return'Void Singularity';if(/heal|repair/.test(p))return'Repair Bloom';if(/shield|barrier/.test(p))return'Aegis Field';if(/dash|teleport|blink/.test(p))return'Phase Dash';if(/freeze|ice/.test(p))return'Frostwave';return'Nova Technique'}
-$('generateAbility').onclick=composeAbility;
+function showAbilityPreview(a){currentAbility=a;$('previewSigil').textContent=a.icon||'✧';$('previewSigil').style.color=a.color;$('previewSigil').style.textShadow='0 0 25px '+a.color;$('previewName').textContent=a.name;$('previewDesc').textContent=a.desc;$('previewTags').innerHTML=(a.tags||[]).map(t=>'<span class="tag">'+escapeHtml(t)+'</span>').join('');$('saveAbility').disabled=false;$('testAbility').disabled=false}
+function cleanAIAbility(raw){
+ const allowed=['pulse','gravity','dash','shield','repair','beam','meteor','siphon'];
+ const type=allowed.includes(String(raw.type||'').toLowerCase())?String(raw.type).toLowerCase():'pulse';
+ const colors=['#62eaff','#b77aff','#ff9c59','#ff5f91','#78f0ad','#f2d36a'];
+ const color=colors.includes(raw.color)?raw.color: $('abilityColor').value;
+ const names={pulse:'✺',gravity:'◉',dash:'➤',shield:'⬡',repair:'✚',beam:'ϟ',meteor:'☄',siphon:'◉'};
+ const descriptions={pulse:'Radial energy blast with knockback.',gravity:'Pulls nearby enemies inward and damages them.',dash:'Rapid evasive phase movement.',shield:'Temporary protective energy barrier.',repair:'Restores the fighter’s integrity.',beam:'A focused directional energy beam.',meteor:'Strikes a target area with a heavy impact.',siphon:'Damages a nearby rival and drains energy to repair the user.'};
+ const a={id:'ai-'+Date.now(),name:String(raw.name||'AI Technique').slice(0,24),desc:String(raw.description||descriptions[type]).slice(0,180),type,range:clamp(Number(raw.range)||5,1.5,10),cooldown:clamp(Number(raw.cooldown)||8,3,24),color,power:clamp(Number(raw.power)||16,0,35),knock:clamp(Number(raw.knockback)||3,0,7),heal:clamp(Number(raw.heal)||14,0,35),icon:names[type],tags:Array.isArray(raw.tags)?raw.tags.slice(0,3).map(x=>String(x).slice(0,18)): [type.toUpperCase(),'AI DESIGNED'],source:'ai-generated'};
+ return a;
+}
+function readAIResponse(data){
+ let content=data?.choices?.[0]?.message?.content??data?.output_text??data?.content??data;
+ if(Array.isArray(content))content=content.map(x=>x.text||'').join('');
+ if(typeof content==='object'&&content!==null)return content;
+ const txt=String(content||'').replace(/^```(?:json)?/i,'').replace(/```$/,'').trim();
+ const start=txt.indexOf('{'),end=txt.lastIndexOf('}');
+ if(start<0||end<=start)throw new Error('The model did not return a JSON ability. Try a different model or prompt.');
+ return JSON.parse(txt.slice(start,end+1));
+}
+function loadAISettings(){try{$('aiEndpoint').value=localStorage.getItem('rf_ai_endpoint')||'';$('aiModel').value=localStorage.getItem('rf_ai_model')||'';$('aiKey').value=sessionStorage.getItem('rf_ai_key')||''}catch(e){}}
+$('saveAISettings').onclick=()=>{try{localStorage.setItem('rf_ai_endpoint',$('aiEndpoint').value.trim());localStorage.setItem('rf_ai_model',$('aiModel').value.trim());sessionStorage.setItem('rf_ai_key',$('aiKey').value.trim());toast('AI connection settings saved for this session.');sfx('ui')}catch(e){toast('Could not save settings in this browser.')}};
+async function generateWithAI(){
+ const prompt=$('abilityPrompt').value.trim(),endpoint=$('aiEndpoint').value.trim(),model=$('aiModel').value.trim(),key=$('aiKey').value.trim();
+ if(!prompt){toast('Describe the ability first.');return}
+ if(!endpoint||!model){toast('Open AI Connection Settings and enter an API URL and model.');document.querySelector('#labView details').open=true;return}
+ const btn=$('aiGenerateAbility');btn.disabled=true;btn.textContent='✦ THINKING...';
+ try{
+  localStorage.setItem('rf_ai_endpoint',endpoint);localStorage.setItem('rf_ai_model',model);if(key)sessionStorage.setItem('rf_ai_key',key);
+  const system='You design balanced abilities for a small 3D robot arena game. Return ONLY one JSON object, no markdown. Schema: {"name":"short name","description":"one sentence","type":"pulse|gravity|dash|shield|repair|beam|meteor|siphon","range":number 1.5-10,"cooldown":number 3-24,"power":number 0-35,"knockback":number 0-7,"heal":number 0-35,"color":"#62eaff|#b77aff|#ff9c59|#ff5f91|#78f0ad|#f2d36a","tags":["tag1","tag2"]}. Mechanics: pulse damages and pushes all enemies in radius; gravity damages and pulls; dash is movement only; shield gives 4.2 seconds of protection; repair heals; beam damages enemies in a forward cone; meteor hits enemies near the chosen target; siphon damages target and heals user. Keep it fair: high damage requires longer cooldown. Do not invent unsupported mechanics. Do not include code.';
+  const headers={'Content-Type':'application/json'};if(key)headers.Authorization='Bearer '+key;
+  const response=await fetch(endpoint,{method:'POST',headers,body:JSON.stringify({model,messages:[{role:'system',content:system},{role:'user',content:'Create a playable, balanced robot ability from this idea: '+prompt+'. Preferred visual color: '+$('abilityColor').value+'. Suggested range: '+$('powerRange').value+'. Suggested cooldown: '+$('powerCooldown').value+' seconds.'}],temperature:.7})});
+  if(!response.ok)throw new Error('Provider returned HTTP '+response.status+'. Check endpoint, model and API key.');
+  const raw=readAIResponse(await response.json()),ability=cleanAIAbility(raw);
+  showAbilityPreview(ability);toast('AI designed '+ability.name+'. Review and save it!');sfx('repair');
+ }catch(err){toast(err.message||'AI request failed. Check your connection settings.');console.error(err)}
+ finally{btn.disabled=false;btn.textContent='✦ AI GENERATE'}
+}
+$('aiGenerateAbility').onclick=generateWithAI;
+$('generateAbility').onclick=()=>{const a=composeAbility();if(a)showAbilityPreview(a)};
+loadAISettings();
 $('saveAbility').onclick=()=>{if(!currentAbility)return;abilities.push(currentAbility);saveLocal();renderLibrary();renderPanels();$('saveAbility').disabled=true;toast(currentAbility.name+' saved to your library.');sfx('ui')};
 $('testAbility').onclick=()=>{if(!currentAbility)return;const b=bots.find(x=>x.alive);if(!b)return;const test={...currentAbility,id:'test-'+Date.now()};const target=nearestEnemy(b);useAbility(b,target,test);toast('Testing '+test.name+' in the arena.');switchView('battle')};
 $('rosterGrid').addEventListener('click',e=>{const btn=e.target.closest('[data-equip]');if(!btn)return;const b=bots.find(x=>x.id===btn.dataset.equip);if(!b)return;const options=abilities.map((a,i)=>(i+1)+'. '+a.name).join('\n');const choice=prompt('Enter the number of an ability to equip:\n'+options);const n=Number(choice)-1;if(Number.isInteger(n)&&abilities[n]){if(!b.abilityIds.includes(abilities[n].id))b.abilityIds.push(abilities[n].id);saveLocal();renderPanels();toast(abilities[n].name+' equipped to '+b.name)}});
